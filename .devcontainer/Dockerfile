@@ -1,4 +1,4 @@
-FROM node:26.14.0-bookworm
+FROM node:26.15.0-bookworm
 
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 ENV DEBIAN_FRONTEND=noninteractive
