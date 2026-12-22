@@ -142,6 +142,12 @@ If your server supports hot-swap, you can skip step 2.
 
 If Unraid prompts you to format the new disk during the rebuild, **do not do it**. Formatting will wipe all data and make recovery impossible.
 
+The prompt is on the ***Main*** tab, under **Array Operation**. It says **Unmountable disk present** and lists the disk. The **Format** button is disabled until you select **Yes, I want to do this**. Leave that checkbox empty.
+
+![The Format prompt under Array Operation](/img/array-operation-format-prompt.png)
+
+An unmountable disk needs a file system repair, not a format. See [Data recovery](../../../troubleshooting/common-issues/data-recovery.mdx#unmountable-disks).
+
 :::
 
 ### What to expect during the rebuild
@@ -209,6 +215,11 @@ Parity swap is a special procedure used when you need to replace a data disk wit
 
 Use a parity swap when your replacement data drive is larger than your current parity disk. This isn't necessary if your new data drive is the same size or smaller than your parity disk.
 
+You also do not need a parity swap if you only want more space and no disk has failed. In that case, do two separate steps:
+
+1. Replace the parity disk with the larger disk, and wait until the parity sync is complete.
+2. Add the old parity disk to a free data slot, or use it to replace a smaller data disk.
+
 **Example scenario:** You have an Unraid setup with a **2TB parity drive** and a **1TB data drive** and want to replace the 1TB drive with a **4TB drive**. First, assign the new 4TB drive as the parity drive, which will replace the 2TB drive. Then move the original 2TB drive to the data slot, and remove the 1TB drive entirely. After these changes, you'll have a 4TB drive as your new parity, ensuring you can add future data drives up to 4TB. The 2TB drive will now hold your existing data, while the 1TB drive can be repurposed. This swap keeps your data secure and your array protected, allowing for future upgrades.
 
 :::important[Prerequisites]
@@ -254,9 +265,15 @@ If your system supports hot-swap, you don't need to power down. Make sure the ar
 10. Unassign the parity drive.
 11. Assign the new drive to the parity slot.
 12. Assign the old parity drive to the data slot of the drive being replaced.
-13. You should see a **Copy** button with a message stating "Copy will copy the parity information to the new parity disk."
-14. Check the confirmation box and click **Copy**. The array isn't available during this operation, which can take many hours depending on disk size.
-15. Start the array to begin the data rebuild. You can use the array during the rebuild, but limit usage for best performance. The rebuild process also takes several hours.
+13. On the ***Main*** tab, go to **Array Operation**. The status is **Stopped. Upgrading disk/swapping parity.** The **Copy** button has the message "Copy will copy the parity information to the new parity disk."
+
+    ![The Copy button under Array Operation](/img/array-operation-parity-swap-copy.png)
+
+    If you see **Invalid configuration. Too many wrong and/or missing disks!** and no **Copy** button, the old data drive is not disabled yet. Assign the original drives again and start from step 1.
+
+14. Select **Yes, I want to do this**. The **Copy** button stays off until you select this checkbox.
+15. Click **Copy**. The array isn't available during this operation, which can take many hours depending on disk size.
+16. When the copy is complete, click **Start** to start the array and begin the data rebuild. You can use the array during the rebuild, but limit usage for best performance. The rebuild process also takes several hours.
 
 :::warning
 
