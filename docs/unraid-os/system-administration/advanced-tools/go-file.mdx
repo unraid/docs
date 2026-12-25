@@ -1,0 +1,146 @@
+---
+sidebar_position: 3
+sidebar_label: Go file (startup script)
+---
+
+# Go file (startup script)
+
+The **go file** is a small text file with commands that Unraid runs every time the server starts. Its full path is `/boot/config/go`. Forum posts and guides often say "add this to your go file" without an explanation. This page explains what the file is, where to find it, and how to change it safely.
+
+:::tip[Do you need the go file?]
+
+Most servers never need a change in this file. First look for a setting in the %%WebGUI|web-gui%%, or for a plugin that does the same task. See [Alternatives to the go file](#alternatives).
+
+:::
+
+## Why the go file exists
+
+Unraid loads its operating system from the boot drive into memory (RAM) at every start. As a result, a change that you make outside the boot drive and your storage drives is gone after a restart. For example, a file that you edit in `/etc` returns to its original state.
+
+The boot drive keeps its files. It is available at `/boot` on a running server. The go file is stored there, so Unraid can use it to make the same change again at every start.
+
+## Where to find it
+
+The same file has a different path in each place:
+
+| Where you look | Path |
+| --- | --- |
+| %%WebGUI\|web-gui%% terminal or %%SSH\|ssh%% | `/boot/config/go` |
+| Windows, through the `flash` share (if you export it) | `\\tower\flash\config\go` (replace `tower` with the name of your server) |
+| USB boot drive, connected to another computer | `config\go` |
+
+The file is named `go`, without a file extension. It already exists on a new Unraid installation, with this content:
+
+```bash
+#!/bin/bash
+# Start the Management Utility
+/usr/local/sbin/emhttp
+```
+
+The last line starts `emhttp`, the program behind the %%WebGUI|web-gui%% and the %%array|array%%.
+
+:::caution
+
+Do not remove the `/usr/local/sbin/emhttp` line. Without it, the %%WebGUI|web-gui%% and the %%array|array%% do not start.
+
+:::
+
+## When Unraid runs it
+
+Unraid runs the go file once per start, as the %%root user|root-user%%:
+
+1. Plugins are installed.
+2. The commands before the `emhttp` line run.
+3. The `emhttp` line starts the %%WebGUI|web-gui%%. The %%array|array%% can start after this step, if auto-start is enabled.
+4. The commands after the `emhttp` line run. They do not wait for the %%array|array%%.
+
+As a result, files on the %%array|array%% or in a pool are not ready when the go file runs. Docker containers and virtual machines are not ready either. For the full startup order, see [Boot and startup failures](../../troubleshooting/common-issues/boot-and-startup-failures.mdx).
+
+## Edit the go file
+
+1. [Back up your boot device](../../getting-started/set-up-unraid/complete-your-post-setup-essentials.mdx#back-up-your-flash-device).
+2. Open the terminal from the %%WebGUI|web-gui%%, or connect with %%SSH|ssh%%. See [Accessing the terminal](./command-line-interface.mdx#accessing-the-terminal).
+3. Make a copy of the current file:
+
+   ```bash
+   cp /boot/config/go /boot/config/go.backup
+   ```
+
+4. Open the file in the `nano` text editor:
+
+   ```bash
+   nano /boot/config/go
+   ```
+
+5. Add your commands on new lines. Keep the lines that are already there.
+6. Press **Ctrl+O** and then **Enter** to save. Press **Ctrl+X** to close the editor.
+7. Restart the server. The change has no effect before the next start.
+
+You can also edit the file on another computer. Windows line endings are not a problem, because Unraid converts them before it runs the file.
+
+### Example
+
+This example keeps [Wake-on-LAN](./wake-on-lan.mdx) enabled after a restart. The comment line starts with `#` and tells you later why the command is there:
+
+```bash
+#!/bin/bash
+# Keep Wake-on-LAN enabled. Guide: https://docs.unraid.net/unraid-os/system-administration/advanced-tools/wake-on-lan/
+/usr/sbin/ethtool -s eth0 wol g
+
+# Start the Management Utility
+/usr/local/sbin/emhttp
+```
+
+Write a comment with the reason, the date, or a link to the guide for each command that you add. Old commands stay in the file when you update Unraid, and they can cause problems in a later version.
+
+### Make sure that it ran
+
+Go to ***Tools → System Log*** and look for the line `Starting go script`. This line shows that Unraid ran the file. It does not show that each command was successful.
+
+## What does not belong in the go file
+
+These cases often cause problems:
+
+- **Commands that need the %%array|array%%, a pool, or a container**: The storage is not ready yet. Use the User Scripts plugin.
+- **Aliases and other terminal settings**: They apply only to the go file itself, not to the terminal that you open later.
+- **A direct path to a script on the boot drive**: Files on the boot drive cannot have execute permission. Write `bash /boot/config/myscript.sh`, or see [Permissions](../secure-your-server/secure-your-boot-drive.mdx#permissions).
+- **Device names such as `/dev/sdb`**: These names can change between restarts.
+
+## If the server does not respond after a change {/* #recovery */}
+
+A mistake in the go file can stop the %%WebGUI|web-gui%% from starting. Use one of these methods to restore the file:
+
+- **SSH or a connected keyboard and monitor**: Log in and run `cp /boot/config/go.backup /boot/config/go`. Then run `reboot`.
+- **Safe Mode**: Unraid 7.2.0 and later do not run the go file in Safe Mode. Select **Unraid OS Safe Mode** in the boot menu. Then correct the file. See [Troubleshooting with safe mode](../../using-unraid-to/customize-your-experience/plugins.mdx#troubleshooting-with-safe-mode).
+- **Another computer**: Shut down the server and connect its USB boot drive to another computer. Then correct `config\go` in a text editor.
+
+If you do not have a copy, replace the content with the three original lines from [Where to find it](#where-to-find-it).
+
+## Related files
+
+Unraid looks for two more scripts in the same folder. They do not exist until you create them:
+
+| File | When Unraid runs it |
+| --- | --- |
+| `/boot/config/go.safemode` | In Safe Mode, in place of the go file (Unraid 7.2.0 and later). It also needs the `emhttp` line. |
+| `/boot/config/stop` | At each shutdown or restart, before the %%array\|array%% stops. |
+
+## Alternatives to the go file {/* #alternatives */}
+
+| Task | Use this instead |
+| --- | --- |
+| Run a script when the %%array\|array%% starts, or on a schedule | [User Scripts plugin](../../using-unraid-to/run-docker-containers/managing-and-customizing-containers.mdx#user-scripts-plugin) |
+| Put the server to sleep and wake it | [Dynamix S3 Sleep plugin](./wake-on-lan.mdx#putting-an-unraid-server-to-sleep) |
+| Use an outgoing proxy | [Outgoing proxy settings](../secure-your-server/secure-your-outgoing-comms.mdx) |
+| Keep %%SSH\|ssh%% keys after a restart | Unraid 6.9.0 and later keep them on the boot drive. See the [6.9.0 release notes](../../release-notes/6.9.0.md). |
+
+## Learn more from the community
+
+These forum topics show common questions and mistakes:
+
+- [Do changes in the go file survive an Unraid update?](https://forums.unraid.net/topic/138838-quick-question-does-the-go-file-get-modified-during-an-unraid-update/)
+- [The server is not reachable after a change in the go file](https://forums.unraid.net/topic/62527-change-go-file-now-can%E2%80%99t-access-server/)
+- [Changes do not persist, and why comments help](https://forums.unraid.net/topic/141314-go-file-changes-not-persisting/)
+- [A script runs too early for the array](https://forums.unraid.net/topic/91930-go-file-help/)
+- [Part of the go file does not run](https://forums.unraid.net/topic/112188-part-of-go-script-not-executing/)
+- [An alias from the go file does not work](https://forums.unraid.net/topic/197459-go-file-not-creating-an-alias/)
