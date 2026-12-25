@@ -38,7 +38,27 @@ You can replace a TPM-based license on a new motherboard, similar to replacing a
 
 ### What happens if I update my BIOS? Do I need a new license? {/* #tpm-bios */}
 
-TPM should not be affected by BIOS updates. If somehow it is, you can replace your license as if you got a [new motherboard](#tpm-new-motherboard).
+Usually not. A BIOS update normally does not change the TPM %%GUID|guid%%, and your license stays valid.
+
+The exception is a firmware TPM. On most boards, the TPM is part of the CPU and chipset firmware: AMD calls it **fTPM** and Intel calls it **PTT**. A BIOS update can reset a firmware TPM. If the reset changes the TPM %%GUID|guid%%, your license key no longer matches your server.
+
+A BIOS update does not reset these devices in the same way:
+
+- A separate TPM module that plugs into the motherboard.
+- A USB flash device, if your license is tied to flash.
+
+Before you update your BIOS:
+
+1. Go to ***Tools → Registration*** and check whether your license is tied to TPM or to a flash device. A TPM %%GUID|guid%% starts with `01-`.
+2. Write down the %%GUID|guid%%, so you can compare it after the update.
+3. [Back up your boot device](../system-administration/secure-your-server/secure-your-boot-drive.mdx).
+
+If Unraid reports an invalid license key after the update:
+
+1. Check in your BIOS that the firmware TPM is still enabled. A BIOS update can also restore the default settings.
+2. Go to ***Tools → Registration*** and compare the %%GUID|guid%% with the one you wrote down.
+3. If the %%GUID|guid%% changed, select **Replace Key** and follow the prompts. You do not need a new boot device. For the limits on license transfers, see the [Licensing FAQ](./licensing-faq.mdx#usb-failure-license).
+4. If the %%GUID|guid%% did not change, or the automated replacement is not available, contact [Unraid support](https://support.unraid.net/support/home).
 
 ### What if my motherboard does not have a TPM device? {/* #tpm-missing */}
 
@@ -67,4 +87,6 @@ If you run into a hardware failure that prevents the normal replacement flow, co
 
 ### Will a TPM reset affect my Unraid license? {/* #tpm-reset */}
 
-No. The Unraid TPM license uses your TPM identifiers, so TPM resets should not affect your Unraid license.
+Usually not. The Unraid TPM license uses your TPM identifiers, so a TPM reset should not affect your license.
+
+The exception is a reset that changes those identifiers. This can happen to a firmware TPM [during a BIOS update](#tpm-bios).
