@@ -271,22 +271,23 @@ Rebuilding can take some time, depending on the size of the disk and the current
 
 ## Minimum free space for a cache pool {/* #minimum-free-space-for-a-cache-pool */}
 
-Each %%cache pool|cache-pool%% has its own **Minimum free space** setting. It is the amount of free space that must remain on the pool for Unraid to create new files on it through a %%user share|user-share%%. When the pool's free space drops below this amount, Unraid stops putting new files on the pool. Where those files go instead depends on the share's **Primary storage** and **Secondary storage** settings.
+Each %%cache pool|cache-pool%% has its own **Minimum free space** setting. It is the amount of free space that must remain on the pool for Unraid to create new files and folders on it through a %%user share|user-share%%. When the pool's free space drops below this amount, Unraid stops putting new files on the pool. Where those files go instead depends on the share's **Primary storage** and **Secondary storage** settings.
 
 | Share's **Primary storage** | Share's **Secondary storage** | New files when the pool is below its minimum free space |
 | --- | --- | --- |
 | This pool | %%Array\|array%% | Unraid writes them to the %%array\|array%% instead. |
-| This pool | Another pool | Unraid writes them to the second pool. If the second pool is also below its own minimum free space, the write fails with a "not enough space" error. |
-| This pool | **None** | The write fails with a "not enough space" error, because the share has nowhere else to put the file. |
-| This pool, with **Exclusive access** set to **Yes** | **None** | The setting is ignored. Unraid writes files to the pool until it is full. |
+| This pool | Another pool | Unraid writes them to the second pool. If the second pool is also below its own minimum free space, the write fails with an out-of-space error. |
+| This pool | **None** | The write fails with an out-of-space error, because the share has nowhere else to put the file. |
+| This pool, and the share shows **Exclusive access: Yes** | **None** | The setting is ignored. Unraid writes files to the pool until it is full. |
 | %%Array\|array%% | **None** | The setting does not apply. Files go to the %%array\|array%%. |
 
 **Details**
 
-- The setting applies only when Unraid creates a new file. Files that are already on the pool can keep growing, such as a %%VM|vm%% vdisk or a file that is still being copied.
+- The setting applies only when Unraid creates a new file or folder. Files that are already on the pool can keep growing, such as a %%VM|vm%% vdisk or a file that is still being copied.
 - The share has its own **Minimum free space** setting. Unraid checks both values against the pool's free space and stops using the pool when free space drops below either one. In practice, the larger value applies.
-- A share has **Exclusive access** when **Permit exclusive shares** is set to **Yes** in ***Settings → Global Share Settings***, its **Primary storage** is a pool, its **Secondary storage** is **None**, its files exist only on that pool, and it is not exported over NFS. Writes to an exclusive share skip the user share file system, so Unraid does not check either **Minimum free space** setting.
-- Files written directly to the pool path, such as `/mnt/cache/appdata`, are not checked either. The setting applies only to files written through `/mnt/user`.
+- A share shows **Exclusive access: Yes** when **Permit exclusive shares** is set to **Yes** in ***Settings → Global Share Settings***, its **Primary storage** is a pool, its **Secondary storage** is **None**, and its share folder exists only on that pool. Writes to an exclusive share skip the user share file system, so Unraid does not check either **Minimum free space** setting.
+- Files written directly to the pool path, such as `/mnt/cache/appdata`, are not checked either. The setting applies to files written through `/mnt/user` and to files the %%Mover|mover%% moves.
+- When Unraid creates the `appdata`, `system`, `domains`, and `isos` shares on a pool, it makes the pool their only storage and gives them no minimum free space of their own. Unless they have exclusive access, they follow the **None** row in the table above.
 
 **Change the setting**
 
@@ -295,7 +296,7 @@ Each %%cache pool|cache-pool%% has its own **Minimum free space** setting. It is
 3. Enter a value in **Minimum free space**, such as `50GB`.
 4. Click **Apply**, then start the %%array|array%%.
 
-If you click **Apply** while the field is empty or set to `0`, Unraid fills in 10% of the pool's size and shows *Calculated free space value* next to the field. On a small pool, 10% can be less than your largest file, so check the calculated value.
+If you click **Apply** while the field is empty or set to `0`, Unraid fills in 10% of the pool's size and shows *Calculated free space value* next to the field. This works only if the pool has been mounted since the server last started. After a reboot, before you first start the %%array|array%%, Unraid does not know the pool's size yet, so the field stays empty. In that case, enter a value yourself. On a small pool, 10% can be less than your largest file, so check the calculated value.
 
 :::tip[Best practice]
 
@@ -313,7 +314,7 @@ The Media share has its minimum free space set to 20 GB, which suits the files i
 
 :::caution
 
-**Do not leave the pool's minimum free space at 0.** An empty field with a gray `0` means the pool has no minimum. Unraid keeps creating files on the pool until it is completely full. Large transfers can then fail with "disk full" errors, and Docker containers or %%VMs|vm%% that use the pool can run out of space.
+**Do not leave the pool's minimum free space at 0.** New pools start at 0. An empty field with a gray `0` means the pool has no minimum of its own, so only each share's own minimum free space limits how full the pool gets. Shares with no minimum of their own, such as the `appdata` and `system` shares that Unraid creates, can fill the pool completely. So can exclusive shares and direct writes to `/mnt/<pool>`. Large transfers can then fail with "disk full" errors, and Docker containers or %%VMs|vm%% that use the pool can run out of space.
 
 :::
 
