@@ -269,43 +269,49 @@ Rebuilding can take some time, depending on the size of the disk and the current
 
 ---
 
-## Minimum free space for a cache pool
+## Minimum free space for a cache pool {/* #minimum-free-space-for-a-cache-pool */}
 
-Setting a minimum free space for your %%cache pool|cache-pool%% can provide better control over file placement, especially when dealing with large files like high-resolution videos. This setting helps Unraid know when to stop writing to the pool and start writing directly to the larger storage %%array|array%%, avoiding interruptions or data corruption.
+Each %%cache pool|cache-pool%% has its own **Minimum free space** setting. It is the amount of free space that must remain on the pool for Unraid to create new files on it through a %%user share|user-share%%. When the pool's free space drops below this amount, Unraid stops putting new files on the pool. Where those files go instead depends on the share's **Primary storage** and **Secondary storage** settings.
 
-:::tip[Example]
+| Share's **Primary storage** | Share's **Secondary storage** | New files when the pool is below its minimum free space |
+| --- | --- | --- |
+| This pool | %%Array|array%% | Unraid writes them to the %%array|array%% instead. |
+| This pool | Another pool | Unraid writes them to the second pool. If the second pool is also below its own minimum free space, the write fails with a "not enough space" error. |
+| This pool | **None** | The write fails with a "not enough space" error, because the share has nowhere else to put the file. |
+| This pool, with **Exclusive access** set to **Yes** | **None** | The setting is ignored. Unraid writes files to the pool until it is full. |
+| %%Array|array%% | **None** | The setting does not apply. Files go to the %%array|array%%. |
 
-If you often download files around 10 GB, set the minimum free space to more than 10 GB, such as 12 GB.
+**Details**
 
-:::
+- The setting applies only when Unraid creates a new file. Files that are already on the pool can keep growing, such as a %%VM|vm%% vdisk or a file that is still being copied.
+- The share has its own **Minimum free space** setting. Unraid checks both values against the pool's free space and stops using the pool when free space drops below either one. In practice, the larger value applies.
+- A share has **Exclusive access** when **Permit exclusive shares** is set to **Yes** in ***Settings → Global Share Settings***, its **Primary storage** is a pool, its **Secondary storage** is **None**, its files exist only on that pool, and it is not exported over NFS. Writes to an exclusive share skip the user share file system, so Unraid does not check either **Minimum free space** setting.
+- Files written directly to the pool path, such as `/mnt/cache/appdata`, are not checked either. The setting applies only to files written through `/mnt/user`.
 
-You can access Minimum free space by clicking on the pool name in the **Main** tab and going to **Individual Pool Settings**.
+**Change the setting**
 
-**How it works**
+1. Stop the %%array|array%%. The **Minimum free space** field is unavailable while the %%array|array%% is started.
+2. In the **Main** tab, click the pool name.
+3. Enter a value in **Minimum free space**, such as `50GB`.
+4. Click **Apply**, then start the %%array|array%%.
 
-- When you transfer a file to a share that includes a pool, Unraid will respect the first floor setting it encounters (either the share's minimum free space or the pool's minimum free space, whichever is reached first).
-- The minimum free space setting tells Unraid to stop using the %%cache pool|cache-pool%% when free space drops below this amount.
-- If your share uses a %%cache pool|cache-pool%% as **Primary storage**, files go to the pool until it reaches the minimum free space, then they are sent directly to the %%array|array%%.
-- If set to use a %%cache pool|cache-pool%% exclusively (no **Secondary storage**), this setting is not applied.
-- If set to use only the %%array|array%% as **Primary storage**, files go straight to the %%array|array%%.
-
-:::tip[Use case example]
-
-Media share has the floor set to 20GB, which is appropriate for the files in that share. However, if you also use the pool for a VM and want to leave a cushion in case the vdisk grows, you could set the pool floor to 50GB. This way, any transfer to the Media share after the pool has less than 50GB free would go directly to the array.
-
-:::
+If you click **Apply** while the field is empty or set to `0`, Unraid fills in 10% of the pool's size and shows *Calculated free space value* next to the field.
 
 :::tip[Best practice]
 
-Set the minimum free space larger than the largest file you expect. For example, if your largest file is 30 GB, set the minimum to 35 GB.
+Set the minimum free space to at least the size of the largest file you expect to write to the pool, and preferably twice that size. For example, if your largest file is 30 GB, set the minimum to 60 GB. Unraid cannot know a file's final size when it starts writing, so a file larger than the remaining space fails partway through.
 
-Add more headroom if the pool also stores data that grows, such as a vdisk, or if you write several large files at the same time.
+:::
+
+:::tip[Use case example]
+
+The Media share has its minimum free space set to 20 GB, which suits the files in that share. You also keep a %%VM|vm%% on the same pool and want to leave room for its vdisk to grow, so you set the pool's minimum free space to 50 GB. When the pool has less than 50 GB free, new files for the Media share go directly to the %%array|array%%.
 
 :::
 
 :::caution
 
-**Do not set the minimum free space to 0.** This can cause disk full errors. Always use a reasonable value.
+**Do not leave the pool's minimum free space at 0.** An empty field with a gray `0` means the pool has no minimum. Unraid keeps creating files on the pool until it is completely full. Large transfers can then fail with "disk full" errors, and Docker containers or %%VMs|vm%% that use the pool can run out of space.
 
 :::
 
