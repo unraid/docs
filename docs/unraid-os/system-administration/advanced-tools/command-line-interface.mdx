@@ -36,6 +36,53 @@ Terminal access is useful for:
 
 :::
 
+### Log in with an SSH key {/* #ssh-keys */}
+
+An %%SSH|ssh%% key lets you log in as `root` without a password. Your computer keeps the private key. The server only needs the public key.
+
+1. On your computer, open a terminal. On Windows, open **PowerShell**.
+2. Create a key pair:
+
+   ```bash
+   ssh-keygen -t ed25519
+   ```
+
+   Press **Enter** to accept the default location. You can set a passphrase to protect the private key.
+
+3. Show the public key.
+   - Linux and macOS:
+
+     ```bash
+     cat ~/.ssh/id_ed25519.pub
+     ```
+
+   - Windows PowerShell:
+
+     ```powershell
+     type $env:USERPROFILE\.ssh\id_ed25519.pub
+     ```
+
+4. Copy the full line. It starts with `ssh-ed25519`.
+5. In the %%WebGUI|web-gui%%, go to ***Users → root***.
+6. Paste the line into **SSH authorized keys**. Put each key on its own line, and keep the keys that are already there.
+7. Click **Save**.
+8. Go to ***Settings → Management Access*** and make sure that **Use SSH** is set to **Yes**. %%SSH|ssh%% is off on a new installation. If you change the setting, click **Apply**.
+9. Test the login from your computer. Replace `tower` with the name or IP address of your server:
+
+   ```bash
+   ssh root@tower
+   ```
+
+   If the server asks for the `root` password, it does not accept the key yet. Check that the full public key is in the list.
+
+Unraid stores the keys on the boot drive in `/boot/config/ssh/root/authorized_keys`, so they still work after a restart. You do not need commands in the go file (`/boot/config/go`, the script that Unraid runs at each start).
+
+:::important
+
+Never paste or share the private key, which is the file without `.pub` at the end. Anyone who has it can log in to your server as `root`.
+
+:::
+
 ### Using PuTTY (Windows only)
 
 If you're using Windows, you might prefer %%PuTTY|putty%% for %%SSH|ssh%% access instead of the built-in terminal. It's lightweight, free, and allows you to save sessions for easy access later.
@@ -425,20 +472,37 @@ tail -n 50 /var/log/syslog
 
 </details>
 
-### `powerdown`
+### Shut down or restart the server {/* #powerdown */}
 
-Safely shut down the system.
-
-<details>
-  <summary><strong>View powerdown usage</strong> - Click to expand/collapse</summary>
+Shut down the server:
 
 ```bash
-powerdown
+poweroff
 ```
 
-This command utilizes Unraid's built-in shutdown process to stop the %%array|array%% and power down the system safely. It's preferred over manual shutdown methods.
+Restart the server:
 
-</details>
+```bash
+reboot
+```
+
+Both commands stop the %%array|array%% first, together with Docker containers and %%VMs|vm%%. This is a clean shutdown, so Unraid does not start a %%parity check|parity-check%% at the next start. `shutdown -h now` does the same as `poweroff`.
+
+Your %%SSH|ssh%% session or web terminal closes during the shutdown. The server needs more time to stop all services before it powers off.
+
+:::note[The `powerdown` command]
+
+Older guides use `powerdown`. This command is deprecated. It still works, but it only writes a message to the %%syslog|syslog%% and then runs the same shutdown. Use `poweroff` or `reboot` in new scripts.
+
+:::
+
+:::caution
+
+Close other terminal sessions before you shut down the server, because an open session can keep the %%array|array%% busy.
+
+Unraid waits a limited time for the %%array|array%% to stop. After that time, it forces the shutdown, and the next start can begin with a %%parity check|parity-check%%. If this happens, see [Configuring shutdown timeouts](../../troubleshooting/common-issues/unclean-shutdowns.mdx#configuring-shutdown-timeouts).
+
+:::
 
 ---
 
