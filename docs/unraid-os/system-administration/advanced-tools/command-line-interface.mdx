@@ -400,6 +400,156 @@ Get detailed information about hardware, kernel, and overall system configuratio
 
 ---
 
+## Unraid commands {/* #unraid-commands */}
+
+These commands are part of Unraid. You can use them in the terminal and in scripts.
+
+### `mover`
+
+Move files between %%pools|cache-pool%% and the %%array|array%%. The mover follows the settings of each share. To learn how it selects files, see [Moving files between cache and array](../../using-unraid-to/manage-storage/shares.mdx#moving-files-between-cache-and-array).
+
+<details>
+  <summary><strong>View mover usage</strong> - Click to expand/collapse</summary>
+
+| Command | What it does |
+| --- | --- |
+| `mover start` | Moves the files now. The command ends when all files are done. Files that are in use stay where they are. |
+| `mover stop` | Stops the mover. The file that it is moving at that moment is still completed in the background. |
+| `mover status` | Prints nothing. The exit code is `0` if the mover runs, and `1` if it does not. |
+
+**Stop the mover**, for example if it slows down a movie or a backup:
+
+```bash
+mover stop
+```
+
+The command prints `mover: stopped` after a few seconds. If the current file is large, the disks can stay busy until that file is complete. The remaining files stay where they are until the next run.
+
+**Show if the mover runs:**
+
+```bash
+mover status && echo "running" || echo "not running"
+```
+
+After `mover stop`, this shows `not running` even if the last file is not complete yet.
+
+</details>
+
+### `diagnostics`
+
+Create the diagnostics zip file for a support request, for example if the %%WebGUI|web-gui%% does not open.
+
+<details>
+  <summary><strong>View diagnostics usage</strong> - Click to expand/collapse</summary>
+
+```bash
+diagnostics
+```
+
+The command saves the zip file in `/boot/logs` and prints its full name. It hides private data, such as most of the letters in your share names. To keep all names readable for your own use, add `-a`:
+
+```bash
+diagnostics -a
+```
+
+Do not post a file that you made with `-a` in a public place. See [System diagnostics](../../troubleshooting/diagnostics/capture-diagnostics-and-logs.mdx#system-diagnostics).
+
+</details>
+
+### `newperms`
+
+Reset the owner and the permissions of a folder and everything in it. Use it if you cannot open or change files over the network, for example after you copied them as `root`.
+
+<details>
+  <summary><strong>View newperms usage</strong> - Click to expand/collapse</summary>
+
+```bash
+newperms /mnt/user/Media/Photos
+```
+
+This example changes the owner to `nobody` and the group to `users`. The permissions change as follows:
+
+- **Folders:** all users get full access (mode `777`).
+- **Files:** all users get the same read and write access that the owner of the file already had. Files lose their execute permission.
+
+To set a different owner and group, add them after the folder:
+
+```bash
+newperms /mnt/user/Media/Photos nobody users
+```
+
+The folder path must start with `/mnt/`.
+
+:::caution
+
+Always enter a folder. Without one, `newperms` changes all files on all array disks and %%pools|cache-pool%%. This includes the `appdata` share, and Docker containers can stop working if the permissions of their files change.
+
+:::
+
+</details>
+
+### `plugin`
+
+Install, update, or remove plugins, for example if the %%WebGUI|web-gui%% does not open.
+
+<details>
+  <summary><strong>View plugin usage</strong> - Click to expand/collapse</summary>
+
+| Command | What it does |
+| --- | --- |
+| `plugin install URL` | Installs a plugin from the web address of its `.plg` file, or from a local `.plg` file. |
+| `plugin check NAME.plg` | Downloads the latest `.plg` file of one plugin and prints its version. |
+| `plugin checkall` | Does the same check for all installed plugins. |
+| `plugin update NAME.plg` | Installs the version that the last check found. Run `plugin check` first. |
+| `plugin remove NAME.plg` | Removes a plugin. |
+
+**List the installed plugins:**
+
+```bash
+ls /var/log/plugins
+```
+
+**Update one plugin:**
+
+```bash
+plugin check fix.common.problems.plg
+plugin update fix.common.problems.plg
+```
+
+</details>
+
+### `notify`
+
+Send an Unraid notification from your own script, for example when a backup is complete.
+
+<details>
+  <summary><strong>View notify usage</strong> - Click to expand/collapse</summary>
+
+This command needs its full path:
+
+```bash
+/usr/local/emhttp/webGui/scripts/notify -e "Backup" -s "Backup finished" -d "The nightly backup is complete" -i "normal"
+```
+
+| Option | What it sets |
+| --- | --- |
+| `-e` | The event, which is the source of the notification. |
+| `-s` | The subject. |
+| `-d` | A short description. |
+| `-i` | The importance: `normal`, `warning`, or `alert`. |
+| `-m` | A longer message for email and notification agents. |
+| `-l` | A link that opens when you click the notification, for example `/Main`. |
+
+To choose where Unraid sends each type of notification, see [Notification settings](../../getting-started/set-up-unraid/customize-unraid-settings.mdx#notification-settings).
+
+</details>
+
+### `use_ssl`
+
+Change the HTTPS setting if you cannot open the %%WebGUI|web-gui%%. See [Securing your connection](../secure-your-server/securing-your-connection.mdx) for the steps.
+
+---
+
 ## System maintenance
 
 Commands for system shutdown, log monitoring, and service management.
