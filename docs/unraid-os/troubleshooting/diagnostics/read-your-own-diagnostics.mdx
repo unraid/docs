@@ -53,14 +53,14 @@ The files in `system/` show one moment. If the problem comes and goes, capture t
 
 ### Where are the files of a share stored? {/* #where-is-a-share-stored */}
 
-- **In the diagnostics:** Open `shares/shareDisks.txt`. It has one line for each share, and the comment at the end of the line names the disks and pools that hold files of the share.
+- **In the diagnostics:** Open `shares/shareDisks.txt`. It has one line for each share, and the comment at the end of the line names the disks and pools that hold files of the share. A share name can be masked with dashes between its first and last character, for example `m---a`. If you cannot tell which line is your share, use the command below.
 - **On a running server:** Run `find /mnt/*/appdata -maxdepth 0 -not -empty` and replace `appdata` with the name of the share. Put a name that has a space in quotes. Each line of the output is one place where the folder of the share is not empty. Ignore the lines that start with `/mnt/user/` and `/mnt/user0/`, because they are combined views.
 - **What it means:** Docker keeps the working files of your containers in the `appdata` share and its own files in the `system` share. If these shares are on %%array|array%% disks, for example `/mnt/disk1/appdata`, your containers work at the speed of those disks.
 - **Next step:** To keep a share on a pool, see [Moving files between cache and array](../../using-unraid-to/manage-storage/shares.mdx#moving-files-between-cache-and-array).
 
 ### Is the server running out of memory? {/* #running-out-of-memory */}
 
-- **In the diagnostics:** Open `system/memory.txt` and read the `available` column of the `Mem:` row. Then search `logs/syslog.txt` for `Out of memory`. If the folder also holds `syslog.1.txt` and `syslog.2.txt`, search these [older parts of the log](#read-the-system-log) too.
+- **In the diagnostics:** Open `system/memory.txt` and read the `available` column of the `Mem:` row. Then search `logs/syslog.txt` for `Out of memory`. If the folder also holds `syslog.1.txt` and `syslog.2.txt`, search these [older parts of the log](#read-the-system-log) too. If it holds `syslog.last200.txt`, also search that file, because `syslog.txt` is then cut.
 - **On a running server:** Run `free -h` for the same table. Run `grep -i "out of memory" /var/log/syslog*` to search the log and its older parts.
 - **What it means:** `available` is the memory that programs can still get. A small value in the `free` column is normal, because Linux uses spare memory as disk cache. A log line with `Out of memory: Killed process` means that the server ran out of memory and stopped the program named in the line. A line that starts with `Memory cgroup out of memory` means that one container reached its own memory limit.
 - **Next step:** If one container reached its own limit, check whether that limit is too low. If the whole server ran out of memory, the stopped program is not always the cause. Above that line, the log has a table with the heading `Tasks state`. Its `rss` column shows how much memory each program used, in pages of 4 KiB. Find the container or %%VM|vm%% that used more than you expect, and limit its memory. If all of them are as expected, add memory to the server.
@@ -70,7 +70,7 @@ The files in `system/` show one moment. If the problem comes and goes, capture t
 - **In the diagnostics:** Open `system/df.txt` and read the `Use%` column of the rows that end with `/var/log` and `/var/lib/docker`. If Docker stores its data in a directory, `/var/lib/docker` has no row. In that case, read the row of the pool or disk that holds the directory.
 - **On a running server:** Run `df -h /var/log /var/lib/docker`.
 - **What it means:** The log is kept in memory and has a fixed size. At `100%`, new log lines cannot be written. The row `/var/lib/docker` is the storage of Docker. If it is an image file, it has a fixed size.
-- **Next step:** For a full log, open `logs/syslog.txt` and look for a message that repeats many times. The program that writes it is the cause. If the storage of Docker is full, see [Docker troubleshooting](../common-issues/docker-troubleshooting.mdx).
+- **Next step:** For a full log, open `logs/syslog.txt` and look for a message that repeats many times. If `logs/syslog.last200.txt` exists, look there too, because it holds the newest lines. The program that writes it is the cause. If the storage of Docker is full, see [Docker troubleshooting](../common-issues/docker-troubleshooting.mdx).
 
 ### Is a drive reporting problems? {/* #drive-reporting-problems */}
 
