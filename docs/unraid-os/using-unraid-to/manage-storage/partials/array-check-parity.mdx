@@ -52,11 +52,48 @@ When %%parity|parity%% errors occur, either the %%parity drives|parity-drives%% 
 
 <h4>What to do if you encounter %%parity|parity%% errors</h4>
 
-If your %%parity check|parity-check%% reveals errors:
+The number of sync errors counts the 4KiB blocks where the stored %%parity|parity%% and the data disagree. The number does not name the disk or the file that is wrong.
 
-1. **Investigate the problem:** Start by checking %%SMART reports|smart-report%%, which provide detailed information about your drives' health. Look for any signs of disk or connection problems.
-2. **Seek help from our forums:** If you cannot resolve the issue on your own, consider reaching out for advice on the Unraid forums. The community can offer valuable insights and suggestions based on their experiences.
-3. **Run another check:** After you've addressed any hardware issues, running another %%parity check|parity-check%% is a good idea to ensure everything is back in order.
+To correct a sync error, a correcting check writes the computed value to the %%parity drives|parity-drives%%. This correction does not change a data disk. A non-correcting check only counts and logs the errors.
+
+To see where the errors are, open ***Tools → System Log*** and find the lines that contain `recovery thread`. A non-correcting check logs `incorrect, sector=` with a number. A correcting check logs `corrected, sector=`.
+
+**After an unclean shutdown**
+
+A few sync errors are normal after an unclean shutdown.
+
+1. Go to ***Main → Array Operation***, keep **Write corrections to parity** selected, and click **Check**.
+2. When the check ends, clear **Write corrections to parity** and run a second check without a restart. It must report zero errors.
+
+**After the first check with errors and no unclean shutdown**
+
+Do not correct the errors yet. First find out if the errors repeat.
+
+1. Note the number of errors, and the sector numbers from the system log.
+2. Review the [%%SMART reports|smart-report%%](../../../system-administration/monitor-performance/smart-reports-and-disk-health.mdx) of all array disks for signs of disk or connection problems.
+3. Clear **Write corrections to parity**, click **Check**, and let the second check finish. Do not write to the array before it ends.
+4. If data was written to the array during or after the first check, run one more check the same way. Use the last two checks for the comparison.
+5. Compare the number of errors and the sector numbers of both checks. Then use the table to choose the next step.
+
+The log lists only the first 100 sectors of a check. If a check found more than 100 errors, matching lists do not prove that all errors repeat. In that case, ask for help on the Unraid forums before you correct parity.
+
+If the first check wrote corrections and the second check reports zero errors, parity is in sync again.
+
+The table lists what each result points to and what to do next.
+
+| Result | What it points to | Next step |
+| ------ | ----------------- | --------- |
+| Two non-correcting checks report the same sectors and the same number of errors | Parity is out of sync, for example after an earlier unclean shutdown | Run a correcting check. Then run a non-correcting check to confirm zero errors. |
+| The sectors or the number of errors differ | Often unreliable memory | Do not correct parity. [Test the memory](../../../troubleshooting/common-issues/system-crashes-and-stability.mdx#testing-ram). Avoid writing to the array until two checks agree. |
+| The same sectors return after a correcting check, often after a restart | Possibly a controller, or a controller and disk combination | Move the disks to a different controller if possible. |
+
+:::caution[When not to write corrections]
+
+Clear **Write corrections to parity** when a disk reports problems or when the errors do not repeat. Problems with a disk or other hardware can corrupt parity during a correcting check.
+
+:::
+
+If the errors continue, [capture diagnostics](../../../troubleshooting/diagnostics/capture-diagnostics-and-logs.mdx) and ask for help on the Unraid forums.
 
 :::info[Rebuild Time]
 
