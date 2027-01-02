@@ -1,0 +1,120 @@
+---
+sidebar_position: 2
+sidebar_label: Read your own diagnostics
+---
+
+# Read your own diagnostics
+
+The diagnostics zip file holds plain text files, and you can open them yourself. Many common causes show in one file and one line. This page names the file for each question, and the command that shows the same thing on a running server.
+
+You do not need to find the cause alone. When you post on the forums, attach the zip file and say which file and which value you looked at. Others can then confirm it, and the next reader with the same symptom knows where to look.
+
+To create the zip file, see [Capturing diagnostic information](./capture-diagnostics-and-logs.mdx). Before you share the file, see [Anonymization of diagnostic data](./capture-diagnostics-and-logs.mdx#anonymization-of-diagnostic-data).
+
+:::info[The commands on this page only read]
+
+None of the commands on this page changes a setting or a file. Run them in the web terminal or over %%SSH|ssh%%. See [Accessing the terminal](../../system-administration/advanced-tools/command-line-interface.mdx#accessing-the-terminal).
+
+:::
+
+---
+
+## What is in the zip file {/* #what-is-in-the-zip-file */}
+
+Extract the zip file on your computer and open the files in a text editor.
+
+| Folder or file         | What it holds                                                                            |
+| ---------------------- | ---------------------------------------------------------------------------------------- |
+| `unraid-<version>.txt` | The Unraid version that runs now, and the version that ran before the last update.       |
+| `system/`              | The output of system commands at the moment of capture, one file for each command.       |
+| `logs/`                | The %%syslog\|syslog%% since the last boot, and the log of the Docker service.            |
+| `shares/`              | The settings of each %%user share\|user-share%%, and a list of where each share is stored. |
+| `smart/`               | One %%SMART\|smart%% report for each drive.                                               |
+| `config/`              | Copies of the settings files from the boot device.                                       |
+
+The files in `system/` show one moment. If the problem comes and goes, capture the diagnostics while it happens.
+
+---
+
+## Find the answer to a question {/* #find-the-answer-to-a-question */}
+
+### Is the CPU busy, or is the server waiting for a disk? {/* #cpu-busy-or-waiting */}
+
+- **In the diagnostics:** Open `system/top.txt` and find the line that starts with `%Cpu(s)`.
+- **On a running server:** Run `top` and read the same line. Press `q` to exit.
+- **What it means:** `us` and `sy` are work that the CPU does. `wa` is time spent waiting for a disk. If `wa` is high while `us` and `sy` are low, the programs are waiting for a disk, not for the CPU.
+- **Next step:** If `wa` is high, find the disk with the next question. If `us` or `sy` is high, the first rows of the process list name the busy programs in the `COMMAND` column.
+
+### Which disk is busy? {/* #which-disk-is-busy */}
+
+- **On a running server:** Run `iostat -dxy 5 1` while the server is slow. The command measures for 5 seconds and then prints one row for each disk.
+- **What it means:** The last column, `%util`, shows how much of that time the disk was busy. A hard drive near 100 cannot keep up. An SSD can serve many requests at the same time, so a high value alone does not show that an SSD is at its limit.
+- **Next step:** Find the device name, for example `sdb`, on the **Main** tab to see which disk it is. Then check which shares are stored on it with the next question.
+
+### Where are the files of a share stored? {/* #where-is-a-share-stored */}
+
+- **In the diagnostics:** Open `shares/shareDisks.txt`. It has one line for each share, and the comment at the end of the line names the disks and pools that hold files of the share.
+- **On a running server:** Run `find /mnt/*/appdata -maxdepth 0 -not -empty` and replace `appdata` with the name of the share. Put a name that has a space in quotes. Each line of the output is one place where the folder of the share is not empty. Ignore the lines that start with `/mnt/user/` and `/mnt/user0/`, because they are combined views.
+- **What it means:** Docker keeps the working files of your containers in the `appdata` share and its own files in the `system` share. If these shares are on %%array|array%% disks, for example `/mnt/disk1/appdata`, your containers work at the speed of those disks.
+- **Next step:** To keep a share on a pool, see [Moving files between cache and array](../../using-unraid-to/manage-storage/shares.mdx#moving-files-between-cache-and-array).
+
+### Is the server running out of memory? {/* #running-out-of-memory */}
+
+- **In the diagnostics:** Open `system/memory.txt` and read the `available` column of the `Mem:` row. Then search `logs/syslog.txt` for `Out of memory`. If the folder also holds `syslog.1.txt` and `syslog.2.txt`, search these [older parts of the log](#read-the-system-log) too.
+- **On a running server:** Run `free -h` for the same table. Run `grep -i "out of memory" /var/log/syslog*` to search the log and its older parts.
+- **What it means:** `available` is the memory that programs can still get. A small value in the `free` column is normal, because Linux uses spare memory as disk cache. A log line with `Out of memory: Killed process` means that the server ran out of memory and stopped the program named in the line. A line that starts with `Memory cgroup out of memory` means that one container reached its own memory limit.
+- **Next step:** If one container reached its own limit, check whether that limit is too low. If the whole server ran out of memory, the stopped program is not always the cause. Above that line, the log has a table with the heading `Tasks state`. Its `rss` column shows how much memory each program used, in pages of 4 KiB. Find the container or %%VM|vm%% that used more than you expect, and limit its memory. If all of them are as expected, add memory to the server.
+
+### Is the log or the Docker image full? {/* #log-or-docker-image-full */}
+
+- **In the diagnostics:** Open `system/df.txt` and read the `Use%` column of the rows that end with `/var/log` and `/var/lib/docker`. If Docker stores its data in a directory, `/var/lib/docker` has no row. In that case, read the row of the pool or disk that holds the directory.
+- **On a running server:** Run `df -h /var/log /var/lib/docker`.
+- **What it means:** The log is kept in memory and has a fixed size. At `100%`, new log lines cannot be written. The row `/var/lib/docker` is the storage of Docker. If it is an image file, it has a fixed size.
+- **Next step:** For a full log, open `logs/syslog.txt` and look for a message that repeats many times. The program that writes it is the cause. If the storage of Docker is full, see [Docker troubleshooting](../common-issues/docker-troubleshooting.mdx).
+
+### Is a drive reporting problems? {/* #drive-reporting-problems */}
+
+- **In the diagnostics:** Open the file of the drive in `smart/`. The file name ends with the Unraid name and the device name of the drive, for example `disk1 (sdb)`.
+- **On a running server:** Run `smartctl -H -A /dev/sdX` and replace `sdX` with the device name from the **Main** tab.
+- **What it means:** The report holds the health verdict of the drive itself and its counters. Rising counts of reallocated or pending sectors point to the drive. A rising count of UDMA CRC errors points to the cable or the connection.
+- **Next step:** To learn which counters matter, see [SMART reports and disk health](../../system-administration/monitor-performance/smart-reports-and-disk-health.mdx) and [UDMA CRC errors](./udma-crc-errors.mdx).
+
+### Did the problem start after an update? {/* #problem-after-an-update */}
+
+- **In the diagnostics:** Open `unraid-<version>.txt` for the current and the previous Unraid version. Open `system/plugins.txt` for the list of plugins. Most plugins have a note in parentheses, for example `(Up to date)`, `(Update available: ...)`, `(Incompatible)`, or `(Deprecated)`.
+- **On a running server:** Run `cat /etc/unraid-version` for the version, and open the **Plugins** tab for the plugins.
+- **What it means:** A plugin with the note `(Incompatible)` or `(Deprecated)` is not made for your Unraid version or is no longer maintained.
+- **Next step:** Update or remove the plugins that have such a note. See [Plugins](../../using-unraid-to/customize-your-experience/plugins.mdx).
+
+### Is the network link at full speed? {/* #network-link-speed */}
+
+- **In the diagnostics:** Open `system/ethtool.txt` and read the lines `Speed:` and `Link detected:` of each port.
+- **On a running server:** Run `ethtool eth0`. Replace `eth0` with the name of your port.
+- **What it means:** The `Speed:` line shows the speed of the link, for example `1000Mb/s` for gigabit. A lower speed than your port and your switch support points to the cable or the port. `Link detected: no` means that the port has no connection.
+- **Next step:** Try another cable and another port on the switch. Then run the command again and compare.
+
+### What happened before the last restart? {/* #before-the-last-restart */}
+
+- **In the diagnostics:** Open `logs/syslog-previous.txt` and read the last lines. The file exists only if Unraid could save the log of the previous boot. If that log was larger than 2 MB, the copy in the zip file lacks the end. Read the full log on the server instead.
+- **On a running server:** Go to ***Tools → System Log*** and select `syslog-previous`.
+- **What it means:** `logs/syslog.txt` has no lines from before the last boot, so it cannot show why the server went down. The previous log can. After a crash or a power loss the log is lost, unless you set up persistent logs.
+- **Next step:** To keep the log across a crash, see [Persistent logs](./capture-diagnostics-and-logs.mdx#persistent-logs-syslog-server).
+
+---
+
+## Read the system log {/* #read-the-system-log */}
+
+Each line of `logs/syslog.txt` starts with the date and the time. Start at the time when the problem began, not at the top.
+
+- **Repeated lines:** The line `### [PREVIOUS LINE REPEATED 25 TIMES] ###` means that the line above it followed 25 more times in a row.
+- **Older parts of the log:** Once a day, Unraid starts a new log file if the current one is larger than 1 MB. The older lines are then in `syslog.1.txt`, and the lines before those in `syslog.2.txt`. Unraid keeps only these two older files.
+- **Long logs:** A log larger than 2 MB is cut. `syslog.txt` then holds the start of the log, and `syslog.last200.txt` holds the last 200 lines.
+- **Missing files:** If `logs/diagnostics.error.log` exists, it lists the commands that failed or took too long during the capture. A file in `system/` can be empty for that reason.
+
+---
+
+## Share what you find {/* #share-what-you-find */}
+
+When you ask for help, attach the zip file and add what you saw. For example: "`system/top.txt` shows `wa` at 95 and `us` at 1." You do not need to know what it means.
+
+When you answer a question, name the file and the value behind your conclusion. For example: "`shares/shareDisks.txt` shows that the `system` share is on `disk1`." The person who asked can then check it, and other readers learn where to look.
